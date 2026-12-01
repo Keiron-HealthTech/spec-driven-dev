@@ -131,7 +131,7 @@ When writing/updating artifacts, ALWAYS use `topic_key` for upserts (avoids dupl
 
 **Domain language**: during the Q&A, apply the active discipline of `skills/_shared/domain-contract.md` §6.
 
-**Linear integration**: When the input is a Linear issue, the orchestrator fetches it with the Linear MCP tools and passes the issue context to sdd-explore. It also lists the Linear issues labelled `map` that are linked to the starting issue (the decision tickets of the planner map) and writes one `Decision tickets: {ID} {title}` line per ticket in the brainstorm summary. When the starting issue is not a Linear issue, links no `map` issue, or the Linear lookup is unavailable, it writes no such line and asks the user nothing about them.
+**Linear integration**: When the input is a Linear issue, the orchestrator fetches it with the Linear MCP tools and passes the issue context to sdd-explore. It also lists the Linear issues labelled `map` that are linked to the starting issue and are in a completed state (the resolved decision tickets of the planner map) and writes one `Decision tickets: {ID} {title}` line per ticket in the brainstorm summary; an open `map` issue is not listed. When the starting issue is not a Linear issue or links no completed `map` issue, it writes no such line and asks the user nothing about them. When the Linear lookup fails, it writes the single line `Decision tickets: lookup unavailable` instead and asks the user nothing.
 
 **Brainstorm-summary artifact** (saved to Engram with topic_key `sdd/{change-name}/brainstorm`):
 - Problem statement (refined from Q&A)

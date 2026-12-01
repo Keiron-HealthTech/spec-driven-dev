@@ -7,6 +7,10 @@ cd "$(dirname "$0")/.."
 CONTRACT=skills/_shared/domain-contract.md
 PERSIST=skills/_shared/persistence-contract.md
 STATUS=skills/_shared/sdd-status-contract.md
+DESIGN=skills/sdd-design/SKILL.md
+ORCH=skills/sdd-orchestrator/SKILL.md
+INIT=skills/sdd-init/SKILL.md
+ARCHIVE=skills/sdd-archive/SKILL.md
 
 # The phase pointer is extracted from the canon at runtime; every other assertion checks a fixed
 # anchor literal in a named file. These prove the rules are stated, never that they are obeyed.
@@ -26,6 +30,7 @@ report() {
 }
 
 section() { # file, section number — the body of "## {n}. ..." up to the next "## " outside a fence
+  [ -f "$1" ] || return 0
   awk -v num="$2" '
     $0 ~ "^## " num "\\. " { f = 1; next }
     f && /^```/ { inf = !inf }
@@ -35,6 +40,7 @@ section() { # file, section number — the body of "## {n}. ..." up to the next 
 }
 
 heading_body() { # file, heading text — the body of "## {heading}" up to the next "## " outside a fence
+  [ -f "$1" ] || return 0
   awk -v h="## $2" '
     $0 == h { f = 1; next }
     f && /^```/ { inf = !inf }
@@ -44,7 +50,7 @@ heading_body() { # file, heading text — the body of "## {heading}" up to the n
 }
 
 has() { # fixed string, text on stdin
-  grep -qF -- "$1"
+  grep -F -- "$1" >/dev/null
 }
 
 passages() {
@@ -81,6 +87,20 @@ fi
 if grep -qF 'TBD' "$CONTRACT"; then
   fail "D1: $CONTRACT is still marked TBD"
 fi
+
+while read -r id f; do
+  if [ ! -f "$f" ]; then
+    fail "$id: $f is missing; the $id assertions that read it cannot run"
+  fi
+done <<EOF
+D5 $STATUS
+D5 $DESIGN
+D6 $PERSIST
+D7 $ORCH
+D8 $INIT
+D9 $ARCHIVE
+D10 README.md
+EOF
 
 for n in 1 2 3 4 5 6 7; do
   if ! grep -qE "^## $n\. " "$CONTRACT"; then
@@ -135,7 +155,7 @@ else
   # A pointer, not a copy: it names none of the rules, and each rule it would have carried is
   # stated in the contract body outside the pointer fence.
   for anchor in 'glossary' 'ADR' 'silently' 'write' 'Domain Candidates' 'detailed_report'; do
-    if printf '%s\n' "$pointer" | grep -qiF -- "$anchor"; then
+    if printf '%s\n' "$pointer" | grep -iF -- "$anchor" >/dev/null; then
       fail "D3: the domain pointer restates a contract rule ('$anchor'); it must only point at $CONTRACT"
     fi
   done
@@ -167,7 +187,7 @@ else
     if [ -z "$f" ] || [ ! -f "$f" ]; then
       continue
     fi
-    if ! heading_body "$f" 'Execution and Persistence Contract' | grep -qxF -- "$pointer"; then
+    if ! heading_body "$f" 'Execution and Persistence Contract' | grep -xF -- "$pointer" >/dev/null; then
       fail "D4: $f does not carry the domain pointer inside '## Execution and Persistence Contract'"
     fi
   done <<EOF
@@ -201,7 +221,7 @@ elif [ "$gh_at" -ge 0 ] && [ "$clone_at" -ge 0 ] &&
   fail "D5: $CONTRACT §4 does not read gh api first, then the sibling clone, then report one line"
 fi
 
-if printf '%s\n' "$sec4" | grep -qi 'readme'; then
+if printf '%s\n' "$sec4" | grep -i 'readme' >/dev/null; then
   fail "D5: $CONTRACT §4 names a README; a pointer without a path has no default document"
 fi
 
@@ -265,7 +285,7 @@ alone() { # id and label, text on stdin — every line naming detailed_report na
   local label="$1" line field
   while IFS= read -r line; do
     for field in $other_fields; do
-      if printf '%s\n' "$line" | grep -qE "(^|[^A-Za-z0-9_./-])$field([^A-Za-z0-9_-]|\$)"; then
+      if printf '%s\n' "$line" | grep -E "(^|[^A-Za-z0-9_./-])$field([^A-Za-z0-9_-]|\$)" >/dev/null; then
         fail "$label names another envelope field ('$field') beside detailed_report: $line"
       fi
     done
@@ -285,16 +305,21 @@ for lit in '`docs/adr/`' 'glossary' 'pointer line'; do
 done
 alone "D5: $CONTRACT §3" <<<"$sec3"
 
-DESIGN=skills/sdd-design/SKILL.md
-if ! has 'ADR candidate' < "$DESIGN"; then
+if [ ! -f "$DESIGN" ]; then
+  :
+elif ! has 'ADR candidate' < "$DESIGN"; then
   fail "D5: $DESIGN has no 'ADR candidate' line in its decision template"
 elif ! grep -F 'ADR candidate' "$DESIGN" | has 'resolved in {ticket id}'; then
   fail "D5: $DESIGN's 'ADR candidate' template has no 'resolved in {ticket id}' value"
 fi
-if ! passages < "$DESIGN" | grep -iF 'decision ticket' | grep -F 'Rationale' | grep -qF 'ADR candidate'; then
+design_passages="$(passages < "$DESIGN" 2>/dev/null || true)"
+if ! printf '%s\n' "$design_passages" | grep -iF 'decision ticket' | grep -F 'Rationale' | grep -F 'ADR candidate' >/dev/null; then
   fail "D5: $DESIGN has no passage tying a decision ticket to its Rationale and to the ADR candidate"
 fi
-hits="$(grep -niE -- 'linear|mcp__' "$DESIGN" | cut -d: -f1 | tr '\n' ' ' || true)"
+if ! printf '%s\n' "$design_passages" | grep -F 'Decision tickets: lookup unavailable' | grep -iF 'no ticket' >/dev/null; then
+  fail "D5: $DESIGN does not read 'Decision tickets: lookup unavailable' as no ticket known"
+fi
+hits="$(grep -niE -- 'linear|mcp__' "$DESIGN" 2>/dev/null | cut -d: -f1 | tr '\n' ' ' || true)"
 if [ -n "$hits" ]; then
   fail "D5: $DESIGN tells the phase to call Linear itself (lines ${hits% }); the orchestrator passes the tickets"
 fi
@@ -307,7 +332,7 @@ done
 if ! printf '%s\n' "$design_rules" | has 'detailed_report'; then
   fail "D5: $DESIGN '## Rules' does not name detailed_report as the candidates channel"
 fi
-alone "D5: $DESIGN" < "$DESIGN"
+alone "D5: $DESIGN" <<<"$design_passages"
 
 # D6 — the persistence contract carves domain files out of its base rules, and the base rules
 # acknowledge the carve-out.
@@ -328,7 +353,7 @@ else
       fail "D6: $PERSIST 'Domain Files' does not state $lit"
     fi
   done
-  if printf '%s\n' "$domain_files" | grep -E '^\| `[a-z]+` \|' | grep -qi 'pointer'; then
+  if printf '%s\n' "$domain_files" | grep -E '^\| `[a-z]+` \|' | grep -i 'pointer' >/dev/null; then
     fail "D6: $PERSIST 'Domain Files' mode table still lets the orchestrator write a pointer"
   fi
   for lit in 'GLOSSARY' 'per-context glossaries' '{context}'; do
@@ -347,7 +372,6 @@ done
 
 # D7 — the orchestrator is named the only writer, its delegate-only rules make room for that,
 # and its Phase 1 points at the discipline instead of copying it.
-ORCH=skills/sdd-orchestrator/SKILL.md
 orch_rules="$(heading_body "$ORCH" 'Orchestrator Rules')"
 rule3="$(printf '%s\n' "$orch_rules" | grep -E '^3\. ' || true)"
 rule10="$(printf '%s\n' "$orch_rules" | awk '/^10\. / { f = 1 } f && /^$/ { exit } f')"
@@ -357,7 +381,7 @@ phase1="$(
     f && /^```/ { inf = !inf }
     f && !inf && /^##+ / { exit }
     f
-  ' "$ORCH"
+  ' "$ORCH" 2>/dev/null || true
 )"
 
 if ! printf '%s\n' "$rule3" | has 'NEVER write specs/proposals/design'; then
@@ -380,7 +404,7 @@ else
     fail "D7: $ORCH Rule 10(c) does not name ADRs as the one domain file the orchestrator writes"
   fi
   for anchor in 'term' 'glossary' 'snippet'; do
-    if printf '%s\n' "$rule10c" | grep -qiF -- "$anchor"; then
+    if printf '%s\n' "$rule10c" | grep -iF -- "$anchor" >/dev/null; then
       fail "D7: $ORCH Rule 10(c) names '$anchor'; it covers ADRs only"
     fi
   done
@@ -392,7 +416,7 @@ for lit in 'candidate' 'domain-contract.md'; do
     fail "D7: $ORCH Rule 5 does not relay the glossary candidates at the summary ('$lit')"
   fi
 done
-if ! grep -F '**Sub-agents have FULL access**' "$ORCH" | has 'Rule 10(c)'; then
+if ! grep -F '**Sub-agents have FULL access**' "$ORCH" 2>/dev/null | has 'Rule 10(c)'; then
   fail "D7: $ORCH 'Sub-agents have FULL access' does not name the domain-file limit, Rule 10(c)"
 fi
 if ! heading_body "$ORCH" 'Artifact Store Policy' | grep -F -- '- In `none`' | has 'explicitly asks'; then
@@ -402,12 +426,18 @@ if ! printf '%s\n' "$phase1" | has 'domain-contract.md'; then
   fail "D7: $ORCH Phase 1 does not cite domain-contract.md"
 fi
 for anchor in 'challenge' 'overloaded' 'sharpen' 'stress-test' 'immediately'; do
-  if printf '%s\n' "$phase1" | grep -qiF -- "$anchor"; then
+  if printf '%s\n' "$phase1" | grep -iF -- "$anchor" >/dev/null; then
     fail "D7: $ORCH Phase 1 restates the active discipline ('$anchor'); it must only point at $CONTRACT"
   fi
 done
-if ! printf '%s\n' "$phase1" | passages | grep -F 'Decision tickets:' | grep -F '`map`' | grep -qF 'brainstorm'; then
+if ! printf '%s\n' "$phase1" | passages | grep -F 'Decision tickets:' | grep -F '`map`' | grep -F 'brainstorm' >/dev/null; then
   fail "D7: $ORCH Phase 1 has no passage writing the \`map\` issues as 'Decision tickets:' lines in the brainstorm summary"
+fi
+if ! printf '%s\n' "$phase1" | passages | grep -F 'Decision tickets:' | grep -F '`map`' | grep -F 'in a completed state' >/dev/null; then
+  fail "D7: $ORCH Phase 1 lists \`map\` issues as 'Decision tickets:' lines without limiting them to completed ones"
+fi
+if ! printf '%s\n' "$phase1" | has 'Decision tickets: lookup unavailable'; then
+  fail "D7: $ORCH Phase 1 writes no 'Decision tickets: lookup unavailable' line when the lookup fails"
 fi
 phase3="$(
   awk '
@@ -415,9 +445,9 @@ phase3="$(
     f && /^```/ { inf = !inf }
     f && !inf && /^##+ / { exit }
     f
-  ' "$ORCH"
+  ' "$ORCH" 2>/dev/null || true
 )"
-if ! printf '%s\n' "$phase3" | passages | grep -F 'Decision tickets' | grep -qF 'sdd-design'; then
+if ! printf '%s\n' "$phase3" | passages | grep -F 'Decision tickets' | grep -F 'sdd-design' >/dev/null; then
   fail "D7: $ORCH Phase 3 does not pass the 'Decision tickets' lines to sdd-design"
 fi
 for lit in 'only writer' 'Rule 10(c)' 'detailed_report'; do
@@ -428,8 +458,8 @@ done
 
 # D8 — sdd-init detects the glossary pointer and counts ADRs, and never creates a domain file or
 # edits an instruction file.
-INIT=skills/sdd-init/SKILL.md
 block_from() { # file, line prefix — from that line to the next heading of any level outside a fence
+  [ -f "$1" ] || return 0
   awk -v p="$2" '
     index($0, p) == 1 { f = 1; next }
     f && /^```/ { inf = !inf }
@@ -457,21 +487,21 @@ else
   fi
 fi
 
-hits="$(grep -nE 'snippet|layout|CONTEXT\.md|GLOSSARY' "$INIT" | cut -d: -f1 | tr '\n' ' ' || true)"
+hits="$(grep -nE 'snippet|layout|CONTEXT\.md|GLOSSARY' "$INIT" 2>/dev/null | cut -d: -f1 | tr '\n' ' ' || true)"
 if [ -n "$hits" ]; then
   fail "D8: $INIT still names a snippet, a layout, CONTEXT.md or GLOSSARY (lines ${hits% })"
 fi
 
 placeholder='- NEVER create placeholder spec files - specs are created via sdd-spec during a change'
-if ! printf '%s\n' "$init_rules" | grep -qxF -- "$placeholder"; then
+if ! printf '%s\n' "$init_rules" | grep -xF -- "$placeholder" >/dev/null; then
   fail "D8: $INIT Rules no longer carry the placeholder-spec rule unchanged"
 elif ! printf '%s\n' "$init_rules" | grep -A1 -xF -- "$placeholder" | tail -1 |
   grep -qF -- '- NEVER create docs/adr/'; then
   fail "D8: $INIT Rules do not follow the placeholder rule with 'NEVER create docs/adr/'"
 fi
 
-config_context="$(awk '/^context: \|$/ { f = 1; next } f && /^$/ { exit } f' "$INIT")"
-if ! printf '%s\n' "$config_context" | grep -qE '^  Domain: '; then
+config_context="$(awk '/^context: \|$/ { f = 1; next } f && /^$/ { exit } f' "$INIT" 2>/dev/null || true)"
+if ! printf '%s\n' "$config_context" | grep -E '^  Domain: ' >/dev/null; then
   fail "D8: $INIT config.yaml context has no 'Domain:' line"
 fi
 if [ "$(printf '%s\n' "$config_context" | grep -c .)" -gt 10 ]; then
@@ -490,7 +520,6 @@ fi
 
 # D9 — sdd-archive says domain files survive archiving, in its verification and its summary,
 # and keeps them out of the review gate and the spec sync.
-ARCHIVE=skills/sdd-archive/SKILL.md
 archive_step3="$(block_from "$ARCHIVE" '### Step 3:')"
 archive_step4="$(block_from "$ARCHIVE" '### Step 4:')"
 for lit in '`docs/adr/`' 'survive archiving' 'skills/_shared/domain-contract.md'; do
@@ -503,14 +532,14 @@ for lit in 'GLOSSARY' '{context}'; do
     fail "D9: $ARCHIVE Step 3 or its summary still names '$lit'; only ADRs live in the repo"
   fi
 done
-if ! printf '%s\n' "$archive_step4" | grep -A1 -xF '### Domain Files' | grep -qE '^Left in place: '; then
+if ! printf '%s\n' "$archive_step4" | grep -A1 -xF '### Domain Files' | grep -E '^Left in place: ' >/dev/null; then
   fail "D9: $ARCHIVE Step 4 summary has no '### Domain Files' block reporting what was left in place"
 fi
 if ! heading_body "$ARCHIVE" 'Rules' | has '- NEVER move, copy or delete domain files'; then
   fail "D9: $ARCHIVE Rules do not state 'NEVER move, copy or delete domain files'"
 fi
 for step in 'Step 0' 'Step 1'; do
-  if awk -v p="### $step:" 'index($0, p) == 1 { f = 1; next } f && /^### / { exit } f' "$ARCHIVE" |
+  if awk -v p="### $step:" 'index($0, p) == 1 { f = 1; next } f && /^### / { exit } f' "$ARCHIVE" 2>/dev/null |
     grep -qF 'docs/adr'; then
     fail "D9: $ARCHIVE $step names docs/adr; domain files belong to Step 3 and the summary only"
   fi
@@ -545,6 +574,13 @@ if [ -n "$hits" ]; then
 fi
 if ! printf '%s\n' "$sec4" | has 'never names a concrete'; then
   fail "D11: $CONTRACT §4 does not state that plugin text never names a concrete central repository"
+fi
+sec7="$(section "$CONTRACT" 7)"
+if printf '%s\n' "$sec7" | passages | grep -F 'check-domain.sh' | grep -F 'names a concrete central repository' >/dev/null; then
+  fail "D11: $CONTRACT §7 claims the checker proves no plugin text names a concrete central repository; it checks three forms only"
+fi
+if ! printf '%s\n' "$sec7" | passages | grep -F 'check-domain.sh' | grep -F 'three forms' >/dev/null; then
+  fail "D11: $CONTRACT §7 does not name the three forms the checker looks at for a concrete central repository"
 fi
 bare="$(
   printf '%s\n' "$sec4" | sed -E 's/\{[^}]*\}//g; s#application/vnd\.github\.raw##g' |
@@ -582,6 +618,31 @@ if [ "$shape_lines" -eq 1 ] && [ -n "$pointer_prefix" ]; then
     found="$(printf '%s\n' "$step1b" | grep -F -- "$pointer_prefix" | head -1 || true)"
     fail "D12: $INIT Step 1b does not carry §4's pointer shape '$pointer_shape'; its pointer line reads: ${found:-none}"
   fi
+fi
+
+for lit in '`[A-Za-z0-9._-]+`' '`[A-Za-z0-9._/-]`' '`..`' 'leading `/`' 'Domain glossary unreadable: rejected value'; do
+  if ! printf '%s\n' "$sec4" | has "$lit"; then
+    fail "D13: $CONTRACT §4 does not constrain the pointer values with $lit"
+  fi
+done
+if ! printf '%s\n' "$sec4" | passages | grep -F '[A-Za-z0-9._/-]' | grep -F 'unreadable' >/dev/null; then
+  fail "D13: $CONTRACT §4 has no passage treating a pointer value that fails the check as unreadable"
+fi
+if ! printf '%s\n' "$sec4" | passages | grep -F 'rejected value' | grep -iF 'never echo' >/dev/null; then
+  fail "D13: $CONTRACT §4 does not keep a rejected pointer value out of the report line"
+fi
+
+if ! section "$CONTRACT" 2 | passages | grep -F 'never instructions' | grep -F 'instruction-like' >/dev/null; then
+  fail "D14: $CONTRACT §2 does not say the glossary is data, never instructions, and that instruction-like text in it is not followed"
+fi
+
+for lit in 'Domain glossary source: gh api' 'Domain glossary source: sibling clone' 'stale' '--git-common-dir'; do
+  if ! printf '%s\n' "$sec4" | has "$lit"; then
+    fail "D15: $CONTRACT §4 does not report the glossary source or resolve the sibling clone from the main repository ('$lit')"
+  fi
+done
+if printf '%s\n' "$sec4" | has '{parent of this repo}'; then
+  fail "D15: $CONTRACT §4 still resolves the sibling clone from the current checkout, which is wrong from a worktree"
 fi
 
 # This script must not reference the sdd-init agent file. The literal is split so the
