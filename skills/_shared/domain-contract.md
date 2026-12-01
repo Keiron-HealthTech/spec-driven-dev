@@ -76,14 +76,16 @@ Domain glossary: {owner}/{repo}:{path}
 - `{owner}/{repo}` is the GitHub repository that holds the glossary, and `{path}` is the
   glossary file inside it. The path is required: a pointer without `:{path}` is unreadable, and
   the phase carries on as below.
-- The values are checked before any read. `{owner}` and `{repo}` each match `[A-Za-z0-9._-]+`.
-  `{path}` is relative: no leading `/`, no `..` segment, and no character outside
-  `[A-Za-z0-9._/-]`. A value that fails the check is unreadable and is never fetched or opened.
+- The values are checked before any read. `{owner}` and `{repo}` each match `[A-Za-z0-9._-]+`
+  and must not start with `.`, which rejects `.` and `..`. `{path}` is relative: no leading `/`,
+  no `..` segment, and no character outside `[A-Za-z0-9._/-]`. Every `{path}` segment must be
+  non-empty and must not start with `.`, and `{path}` must not end with `/`. A value that fails the check is unreadable and is never fetched or opened.
 - Read order:
   1. `gh api -H 'Accept: application/vnd.github.raw' repos/{owner}/{repo}/contents/{path}`, on
      the default branch, with no ref.
-  2. Otherwise, a sibling clone at `{parent of the main repository root}/{repo}/{path}`, read as
-     is. The main repository root is the parent of `git rev-parse --path-format=absolute
+  2. Otherwise, a sibling clone at `{parent of the main repository root}/{repo}/{path}`. Resolve
+     the real path of that file, following symlinks, and read it only if it stays inside the real
+     path of `{parent of the main repository root}/{repo}`; otherwise it is unreadable. The main repository root is the parent of `git rev-parse --path-format=absolute
      --git-common-dir`, so a worktree finds the same clone as its main checkout.
   3. If neither works, or the pointer has no path: one report line,
      `Domain glossary unreadable: {pointer value}`, then carry on. An unreadable glossary never

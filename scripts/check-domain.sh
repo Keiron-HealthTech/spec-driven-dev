@@ -625,6 +625,15 @@ for lit in '`[A-Za-z0-9._-]+`' '`[A-Za-z0-9._/-]`' '`..`' 'leading `/`' 'Domain 
     fail "D13: $CONTRACT §4 does not constrain the pointer values with $lit"
   fi
 done
+if ! printf '%s\n' "$sec4" | passages | tr -s ' ' | grep -F '{owner}' | grep -F '{repo}' | grep -F 'and must not start with `.`, which rejects `.` and `..`' >/dev/null; then
+  fail "D13: $CONTRACT §4 does not reject an {owner} or {repo} that starts with a dot"
+fi
+if ! printf '%s\n' "$sec4" | passages | tr -s ' ' | grep -F 'segment must be non-empty and must not start with `.`' | grep -F 'must not end with `/`' >/dev/null; then
+  fail "D13: $CONTRACT §4 does not require every {path} segment to be non-empty and not dot-led, with no trailing slash"
+fi
+if ! printf '%s\n' "$sec4" | passages | tr -s ' ' | grep -F 'real path of that file, following symlinks' | grep -F 'inside the real path of `{parent of the main repository root}/{repo}`' | grep -F 'unreadable' >/dev/null; then
+  fail "D13: $CONTRACT §4 does not confine the sibling read to the real path of the sibling clone"
+fi
 if ! printf '%s\n' "$sec4" | passages | grep -F '[A-Za-z0-9._/-]' | grep -F 'unreadable' >/dev/null; then
   fail "D13: $CONTRACT §4 has no passage treating a pointer value that fails the check as unreadable"
 fi
