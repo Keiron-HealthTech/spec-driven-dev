@@ -170,9 +170,8 @@ Confirm:
 - [ ] Change folder moved to archive
 - [ ] Archive contains all artifacts (proposal, specs, design, tasks)
 - [ ] Active changes directory no longer has this change
-- [ ] Domain files (`GLOSSARY.md`, `GLOSSARY-MAP.md`, `docs/adr/` and, in the map layout,
-      `{context}/docs/adr/`) untouched: they live outside `openspec/changes/` and survive archiving
-      (`skills/_shared/domain-contract.md` §1)
+- [ ] ADRs under `docs/adr/` untouched: they live outside `openspec/changes/` and
+      survive archiving (`skills/_shared/domain-contract.md` §1)
 
 ### Step 4: Return Summary
 

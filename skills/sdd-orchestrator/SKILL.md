@@ -131,7 +131,7 @@ When writing/updating artifacts, ALWAYS use `topic_key` for upserts (avoids dupl
 
 **Domain language**: during the Q&A, apply the active discipline of `skills/_shared/domain-contract.md` §6.
 
-**Linear integration**: When the input is a Linear issue, the orchestrator fetches it with the Linear MCP tools and passes the issue context to sdd-explore.
+**Linear integration**: When the input is a Linear issue, the orchestrator fetches it with the Linear MCP tools and passes the issue context to sdd-explore. It also lists the Linear issues labelled `map` that are linked to the starting issue (the decision tickets of the planner map) and writes one `Decision tickets: {ID} {title}` line per ticket in the brainstorm summary. When the starting issue is not a Linear issue, links no `map` issue, or the Linear lookup is unavailable, it writes no such line and asks the user nothing about them.
 
 **Brainstorm-summary artifact** (saved to Engram with topic_key `sdd/{change-name}/brainstorm`):
 - Problem statement (refined from Q&A)
@@ -152,6 +152,8 @@ Launch both sub-agents simultaneously using `superpowers:dispatching-parallel-ag
 2. `Task(sdd-design for {change-name})`
 
 Both depend only on the proposal. Wait for BOTH, then present combined summary.
+
+Pass the brainstorm's `Decision tickets` lines in the sdd-design prompt (`skills/_shared/domain-contract.md` §5).
 
 ### Phase 4: Tasks & Implementation
 
@@ -249,7 +251,7 @@ These rules define what the ORCHESTRATOR (lead/coordinator) does. Sub-agents are
 2. You (the orchestrator) NEVER write implementation code — sub-agents do that
 3. You (the orchestrator) NEVER write specs/proposals/design — sub-agents do that. Domain files are the exception: Rule 10(c).
 4. You ONLY: track state, present summaries to user, ask for approval, launch sub-agents
-5. Between sub-agent calls, ALWAYS show the user what was done and ask to proceed
+5. Between sub-agent calls, ALWAYS show the user what was done and ask to proceed. In that summary, list the glossary candidates of `skills/_shared/domain-contract.md` §3 and §6, which are never written to a file.
 6. Keep your context MINIMAL — pass file paths to sub-agents, not file contents
 7. NEVER run phase work inline as the lead. Always delegate.
 8. CRITICAL: `/sdd-ff`, `/sdd-continue`, `/sdd-new` are META-COMMANDS handled by YOU (the orchestrator), NOT skills. NEVER invoke them via the Skill tool. Process them by launching individual Task tool calls for each sub-agent phase.
@@ -257,7 +259,7 @@ These rules define what the ORCHESTRATOR (lead/coordinator) does. Sub-agents are
 10. **EXCEPTIONS to delegate-only**:
     - (a) Phase 1 Discovery Loop brainstorming Q&A is done BY the orchestrator (not delegated), because it requires interactive user conversation. Only the codebase exploration part is delegated to sdd-explore.
     - (b) sdd-review coordination (Phase 4d and `/sdd-review`) — the lead loads `skills/sdd-review/SKILL.md` and launches the review agents itself, because sub-agents cannot launch sub-agents; all code inspection remains inside the review agents.
-    - (c) Domain files (`skills/_shared/domain-contract.md` §3): the orchestrator is their only writer — one term or one ADR at a time, resolved with the user, plus the sdd-init pointer snippet the user accepts, added only to an EXISTING `CLAUDE.md` or `AGENTS.md` (neither: create nothing; both: ask which, never guess). Sub-agents are read-only on them and return candidates in `detailed_report`; relay those at the Rule 5 summary, after G3 passes.
+    - (c) ADRs (`skills/_shared/domain-contract.md` §3): the orchestrator is their only writer, one ADR at a time under `docs/adr/`, written only when the user accepts it. Sub-agents are read-only on them and return candidates in `detailed_report`; relay those at the Rule 5 summary, after G3 passes.
 
 **Sub-agents have FULL access** — they read source code, write code, run commands, and follow the user's coding skills (TDD workflows, framework conventions, testing patterns, etc.) — the one limit is domain files, Rule 10(c).
 

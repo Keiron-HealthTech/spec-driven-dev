@@ -30,22 +30,22 @@ When falling back to `none`, recommend the user enable `engram` or `openspec` fo
 
 ## Domain Files
 
-Domain files are project knowledge, not SDD artifacts: `GLOSSARY.md`, `GLOSSARY-MAP.md` and the
-per-context glossaries it lists, ADRs under `docs/adr/` and, in the map layout,
-`{context}/docs/adr/`, and the one pointer line in an existing
-`CLAUDE.md` or `AGENTS.md`. Their formats and roles are defined in
-`skills/_shared/domain-contract.md`. They are the one exception to the Common Rules above, and
+Domain files are project knowledge, not SDD artifacts: ADRs under `docs/adr/`. Their format and
+roles are defined in `skills/_shared/domain-contract.md`. The domain glossary is not one of them:
+it lives outside the repository, is read through the pointer line of
+`skills/_shared/domain-contract.md` §4, and is never written by any SDD actor in any mode
+(`engram`, `openspec`, `none`). Domain files are the one exception to the Common Rules above, and
 the exception names these files only: it widens nothing an `openspec` artifact write may touch,
 and `openspec/` is never created on their account.
 
 | Mode | Read | Write |
 |------|------|-------|
-| `engram` | Always, from the repo | The orchestrator only: a term or ADR resolved with the user, or a pointer the user accepted |
+| `engram` | Always, from the repo | The orchestrator only: an ADR the user accepted |
 | `openspec` | Always, from the repo | Same as `engram` |
 | `none` | Always, from the repo | The orchestrator only, and only on the user's explicit request |
 
-- The repo files are the source of truth in every mode. Engram holds only the layout, inside
-  `sdd-init/{project}`, never their content.
+- The repo's ADR files are the source of truth in every mode. Engram holds only the pointer's
+  detection state and the ADR count, inside `sdd-init/{project}`, never content.
 - Phase sub-agents never write domain files, in any mode.
 - They are never a registered artifact type and never move at archive.
 
