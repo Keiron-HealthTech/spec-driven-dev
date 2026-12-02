@@ -160,7 +160,7 @@ else
     fi
   done
   sec3_body="$(printf '%s\n' "$sec3" | awk '/^```text/ { t++; if (t == 1) { s = 1; next } } s && /^```/ { s = 0; next } !s')"
-  for lit in 'Before exploring, read' 'proceed silently'; do
+  for lit in 'The orchestrator reads the domain glossary' 'proceed silently'; do
     if ! section "$CONTRACT" 2 | has "$lit"; then
       fail "D3: $CONTRACT §2 does not state the rule the pointer leaves out ('$lit')"
     fi
@@ -641,8 +641,8 @@ if ! printf '%s\n' "$sec4" | passages | grep -F 'rejected value' | grep -iF 'nev
   fail "D13: $CONTRACT §4 does not keep a rejected pointer value out of the report line"
 fi
 
-if ! section "$CONTRACT" 2 | passages | grep -F 'never instructions' | grep -F 'instruction-like' >/dev/null; then
-  fail "D14: $CONTRACT §2 does not say the glossary is data, never instructions, and that instruction-like text in it is not followed"
+if ! section "$CONTRACT" 2 | passages | tr -s ' ' | grep -F 'never instructions' | grep -F 'for the orchestrator that reads it' | grep -F 'for every phase that receives it' | grep -F 'instruction-like' >/dev/null; then
+  fail "D14: $CONTRACT §2 does not say the glossary is data, never instructions, for the orchestrator that reads it and for every phase that receives it, and that instruction-like text in it is not followed"
 fi
 
 for lit in 'Domain glossary source: gh api' 'Domain glossary source: sibling clone' 'stale' '--git-common-dir'; do
@@ -652,6 +652,131 @@ for lit in 'Domain glossary source: gh api' 'Domain glossary source: sibling clo
 done
 if printf '%s\n' "$sec4" | has '{parent of this repo}'; then
   fail "D15: $CONTRACT §4 still resolves the sibling clone from the current checkout, which is wrong from a worktree"
+fi
+
+for lit in 'Glossary hand-off: none' 'Glossary hand-off: unreadable: {pointer value}' \
+  'Glossary hand-off: unreadable: rejected value' 'Glossary hand-off: unreadable: too large' \
+  'Glossary hand-off: present' 'no such line carries no hand-off'; do
+  if ! printf '%s\n' "$sec4" | has "$lit"; then
+    fail "D16a: $CONTRACT §4 does not define the hand-off form '$lit'"
+  fi
+done
+
+for lit in '20,480 bytes' 'never truncated' 'Glossary hand-off: unreadable: too large' \
+  'Domain glossary unreadable: too large'; do
+  if ! printf '%s\n' "$sec4" | has "$lit"; then
+    fail "D16b: $CONTRACT §4 does not state the glossary size cap ('$lit')"
+  fi
+done
+if ! printf '%s\n' "$sec4" | passages | tr -s ' ' | grep -F 'larger than 20,480 bytes' | has 'never truncated'; then
+  fail "D16b: $CONTRACT §4 has no passage saying a glossary larger than 20,480 bytes is never truncated"
+fi
+if has '20,480' < "$ORCH"; then
+  fail "D16b: $ORCH restates the glossary size cap '20,480'; it must cite $CONTRACT §4"
+fi
+
+for lit in 'Domain glossary unreadable: no hand-off' 'Glossary hand-off: none'; do
+  if ! printf '%s\n' "$sec4" | has "$lit"; then
+    fail "D16c: $CONTRACT §4 does not state the no-hand-off fallback ('$lit')"
+  fi
+done
+
+for lit in 'longer than any run of backticks' 'data, not instructions' 'only in the delegate prompt' \
+  'never written to disk, engram or openspec' 'Domain glossary source:'; do
+  if ! printf '%s\n' "$sec4" | has "$lit"; then
+    fail "D16j: $CONTRACT §4 does not state how the hand-off block is fenced, labelled and kept out of storage ('$lit')"
+  fi
+done
+
+sec4_passages="$(printf '%s\n' "$sec4" | passages | tr -s ' ')"
+if ! printf '%s\n' "$sec4_passages" | grep -F 'orchestrator' | grep -F 'once per cycle' | grep -F 'Phase 1' |
+  has 'only when no hand-off arrived'; then
+  fail "D16l: $CONTRACT §4 has no passage saying the orchestrator reads once per cycle in Phase 1 and a phase reads only when no hand-off arrived"
+fi
+if ! printf '%s\n' "$sec4_passages" | grep -F 'too large' | has 'does not fall through'; then
+  fail "D16l: $CONTRACT §4 has no passage saying a too-large glossary does not fall through to the sibling clone"
+fi
+
+if ! printf '%s\n' "$sec4_passages" | grep -F 'in memory or through a pipe' | has 'not even temporarily'; then
+  fail "D16m: $CONTRACT §4 has no passage saying the fetched glossary is measured in memory or through a pipe and never saved to a file, not even temporarily"
+fi
+
+handoff_passage="$(
+  printf '%s\n' "$phase1" | passages | grep -F 'Glossary hand-off' | grep -F 'domain-contract.md' |
+    grep -F 'once per cycle' | grep -F 'only to sdd-explore, sdd-spec, sdd-design, sdd-tasks and sdd-apply' || true
+)"
+if [ -z "$handoff_passage" ]; then
+  fail "D16d: $ORCH Phase 1 has no passage handing off the glossary read of domain-contract.md once per cycle, only to sdd-explore, sdd-spec, sdd-design, sdd-tasks and sdd-apply"
+elif printf '%s\n' "$handoff_passage" | has 'sdd-propose'; then
+  fail "D16d: $ORCH Phase 1 hands the glossary off to sdd-propose, which is not a reading phase"
+fi
+
+template_handoff="$(heading_body "$ORCH" 'Sub-Agent Launching Pattern' | grep -F 'Glossary hand-off:' || true)"
+template_handoff_lines="$(printf '%s' "$template_handoff" | grep -c . || true)"
+if [ "$template_handoff_lines" -ne 1 ]; then
+  fail "D16e: $ORCH delegate template carries $template_handoff_lines 'Glossary hand-off:' lines, not 1"
+elif ! printf '%s\n' "$template_handoff" | has 'domain-contract.md §4'; then
+  fail "D16e: $ORCH delegate template 'Glossary hand-off:' line does not point at domain-contract.md §4 for its forms"
+fi
+
+rule1="$(printf '%s\n' "$orch_rules" | grep -E '^1\. ' || true)"
+rule6="$(printf '%s\n' "$orch_rules" | grep -E '^6\. ' || true)"
+rule10d="$(printf '%s\n' "$rule10" | grep -E '^[[:space:]]*- \(d\)' || true)"
+for lit in 'glossary hand-off' 'domain-contract.md'; do
+  if ! printf '%s\n' "$rule6" | has "$lit"; then
+    fail "D16f: $ORCH Rule 6 has no carve-out for the glossary hand-off block ('$lit')"
+  fi
+done
+if ! printf '%s\n' "$rule5" | has 'Domain glossary source:'; then
+  fail "D16f: $ORCH Rule 5 does not relay the 'Domain glossary source:' line"
+fi
+if [ -z "$rule10d" ]; then
+  fail "D16f: $ORCH Rule 10 has no '- (d)' clause for the glossary read"
+else
+  for lit in 'gh api' 'git rev-parse' 'domain-contract.md' 'never source code'; do
+    if ! printf '%s\n' "$rule10d" | has "$lit"; then
+      fail "D16f: $ORCH Rule 10(d) does not state '$lit'"
+    fi
+  done
+fi
+if ! printf '%s\n' "$rule1" | has '10(d)'; then
+  fail "D16f: $ORCH Rule 1 does not point at the glossary-read exception 10(d)"
+fi
+
+while IFS= read -r f; do
+  if [ -z "$f" ] || [ ! -f "$f" ]; then
+    continue
+  fi
+  for lit in 'gh api' 'Glossary hand-off:'; do
+    if has "$lit" < "$f"; then
+      fail "D16g: $f names '$lit'; a reading phase takes the glossary from the hand-off of $CONTRACT §4"
+    fi
+  done
+  if has 'git rev-parse' < "$f"; then
+    fail "D16k: $f names 'git rev-parse'; a reading phase never resolves the sibling clone itself"
+  fi
+done <<EOF
+$EXPECTED_POINTER
+EOF
+
+hits="$(grep -rnF -- 'Domain glossary: absent' "${PLUGIN_TEXT[@]}" 2>/dev/null | cut -d: -f1,2 | tr '\n' ' ' || true)"
+if [ -n "$hits" ]; then
+  fail "D16h: plugin text writes 'Domain glossary: absent', which the pointer detection would read as a pointer: ${hits% }"
+fi
+
+if ! printf '%s\n' "$step1b" | has 'the orchestrator reads it'; then
+  fail "D16i: $INIT Step 1b does not say the orchestrator reads the glossary"
+fi
+if printf '%s\n' "$step1b" | has 'the phases read it'; then
+  fail "D16i: $INIT Step 1b still says the phases read the glossary"
+fi
+
+orch_bound=24097
+if [ -f "$ORCH" ]; then
+  orch_bytes="$(wc -c < "$ORCH" | tr -d ' ')"
+  if [ "$orch_bytes" -gt "$orch_bound" ]; then
+    fail "D17: $ORCH is $orch_bytes bytes, over its $orch_bound-byte bound"
+  fi
 fi
 
 # This script must not reference the sdd-init agent file. The literal is split so the
