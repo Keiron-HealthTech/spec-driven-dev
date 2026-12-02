@@ -51,7 +51,7 @@ Apply `skills/_shared/domain-contract.md` §1 and §4; this step reads only and 
 
 1. Look for `CLAUDE.md`, then `AGENTS.md`, at the root. In the first one that has it, take the line matching `^Domain glossary: `, shaped `Domain glossary: {owner}/{repo}:{path}` (§4). With a path, record its value and the file it is in. Without `:{path}`, record it as present but `unreadable`, never as absent. No such line in either file: record it as absent.
 2. Glob `docs/adr/[0-9][0-9][0-9][0-9]-*.md` and count the matches.
-3. Do not read the glossary itself; the phases read it (that contract's §2).
+3. Do not read the glossary itself; the orchestrator reads it (that contract's §2).
 4. Create no domain file and edit no instruction file.
 
 ### Step 2: Initialize Persistence Backend
