@@ -25,6 +25,14 @@
         "source": "url",
         "url": "https://github.com/Keiron-HealthTech/crm-design-doc.git"
       }
+    },
+    {
+      "name": "bug-police",
+      "description": "Triage de tickets de Intercom para bug police: monitor, protocolo y registro en Notion o local",
+      "source": {
+        "source": "url",
+        "url": "https://github.com/Keiron-HealthTech/bug-police.git"
+      }
     }
   ]
 }
