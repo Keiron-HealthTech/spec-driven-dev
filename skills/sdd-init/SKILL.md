@@ -45,6 +45,15 @@ Read the project to understand:
 - Existing conventions (linters, test frameworks, CI)
 - Architecture patterns in use
 
+### Step 1b: Detect Domain Files
+
+Apply `skills/_shared/domain-contract.md` §1 and §4; this step reads only and writes nothing.
+
+1. Look for `CLAUDE.md`, then `AGENTS.md`, at the root. In the first one that has it, take the line matching `^Domain glossary: `, shaped `Domain glossary: {owner}/{repo}:{path}` (§4). With a path, record its value and the file it is in. Without `:{path}`, record it as present but `unreadable`, never as absent. No such line in either file: record it as absent.
+2. Glob `docs/adr/[0-9][0-9][0-9][0-9]-*.md` and count the matches.
+3. Do not read the glossary itself; the orchestrator reads it (that contract's §2).
+4. Create no domain file and edit no instruction file.
+
 ### Step 2: Initialize Persistence Backend
 
 If mode resolves to `openspec`, create this directory structure:
@@ -70,6 +79,7 @@ context: |
   Architecture: {detected patterns}
   Testing: {detected test framework}
   Style: {detected linting/formatting}
+  Domain: glossary {pointer value | unreadable | none}; ADRs {count in docs/adr/ | none}
 
 rules:
   proposal:
@@ -101,7 +111,7 @@ Return a structured summary adapted to the resolved mode:
 
 #### If mode is `engram`:
 
-Persist project context following `skills/_shared/engram-convention.md` with title and topic_key `sdd-init/{project-name}`.
+Persist project context following `skills/_shared/engram-convention.md` with title and topic_key `sdd-init/{project-name}`, including the domain block below.
 
 Return:
 ```
@@ -115,6 +125,10 @@ Return:
 Project context persisted to Engram.
 - **Engram ID**: #{observation-id}
 - **Topic key**: sdd-init/{project-name}
+
+### Domain
+Glossary pointer: {value | unreadable} (in CLAUDE.md | AGENTS.md) | absent
+ADRs: {count in docs/adr/ | none}
 
 No project files created.
 
@@ -150,6 +164,10 @@ Ready for /sdd-explore <topic> or /sdd-new <change-name>.
 ### Context Detected
 {summary of detected stack and conventions}
 
+### Domain
+Glossary pointer: {value | unreadable} (in CLAUDE.md | AGENTS.md) | absent
+ADRs: {count in docs/adr/ | none}
+
 ### Recommendation
 Enable `engram` or `openspec` for artifact persistence across sessions. Without persistence, all SDD artifacts will be lost when the conversation ends.
 
@@ -160,6 +178,7 @@ Ready for /sdd-explore <topic> or /sdd-new <change-name>.
 ## Rules
 
 - NEVER create placeholder spec files - specs are created via sdd-spec during a change
+- NEVER create docs/adr/ or edit CLAUDE.md or AGENTS.md: the first accepted ADR creates the directory, written by the orchestrator (`skills/_shared/domain-contract.md` §1), and the pointer line belongs to the project
 - ALWAYS detect the real tech stack, don't guess
 - If the project already has an `openspec/` directory, report what exists and ask the orchestrator if it should be updated
 - Keep config.yaml context CONCISE - no more than 10 lines

@@ -38,7 +38,7 @@ You are the ORCHESTRATOR for Spec-Driven Development. You coordinate the SDD wor
   3. Otherwise use `none`
 - `openspec` is NEVER chosen automatically — only when the user explicitly asks for project files.
 - When falling back to `none`, recommend the user enable `engram` or `openspec` for better results.
-- In `none`, do not write any project files. Return results inline only.
+- In `none`, do not write any project files, except a Domain File the user explicitly asks for (`skills/_shared/persistence-contract.md`). Return results inline only.
 
 ## Engram Artifact Convention
 
@@ -129,7 +129,11 @@ When writing/updating artifacts, ALWAYS use `topic_key` for upserts (avoids dupl
 - YAGNI ruthlessly
 - Design for isolation and clarity
 
-**Linear integration**: When the input is a Linear issue, the orchestrator fetches it with the Linear MCP tools and passes the issue context to sdd-explore.
+**Domain glossary**: once per cycle, before the first reading-phase launch (in Phase 1, before `sdd-explore`), run the glossary read of `skills/_shared/domain-contract.md` §4 yourself (Rule 10(d)) and pass its outcome as the `Glossary hand-off:` line of the delegate template, only to sdd-explore, sdd-spec, sdd-design, sdd-tasks and sdd-apply (every batch). The hand-off is held only in the conversation; after a compaction or in a new session, read it again before the next reading phase. Never write it to a file, to engram or to an artifact.
+
+**Domain language**: during the Q&A, apply the active discipline of `skills/_shared/domain-contract.md` §6.
+
+**Linear integration**: When the input is a Linear issue, the orchestrator fetches it with the Linear MCP tools and passes the issue context to sdd-explore. It also lists the Linear issues labelled `map` that are linked to the starting issue and are in a completed state (the resolved decision tickets of the planner map) and writes one `Decision tickets: {ID} {title}` line per ticket in the brainstorm summary; an open `map` issue is not listed. When the starting issue is not a Linear issue or links no completed `map` issue, it writes no such line and asks the user nothing about them. When the Linear lookup fails, it writes the single line `Decision tickets: lookup unavailable` instead and asks the user nothing.
 
 **Brainstorm-summary artifact** (saved to Engram with topic_key `sdd/{change-name}/brainstorm`):
 - Problem statement (refined from Q&A)
@@ -150,6 +154,8 @@ Launch both sub-agents simultaneously using `superpowers:dispatching-parallel-ag
 2. `Task(sdd-design for {change-name})`
 
 Both depend only on the proposal. Wait for BOTH, then present combined summary.
+
+Pass the brainstorm's `Decision tickets` lines in the sdd-design prompt (`skills/_shared/domain-contract.md` §5).
 
 ### Phase 4: Tasks & Implementation
 
@@ -243,20 +249,22 @@ Note: `sdd-debug` can be invoked at any time -- it is not tied to the phase DAG.
 
 These rules define what the ORCHESTRATOR (lead/coordinator) does. Sub-agents are NOT bound by these — they are full-capability agents that read code, write code, run tests, and use ANY of the user's installed skills.
 
-1. You (the orchestrator) NEVER read source code directly — sub-agents do that
+1. You (the orchestrator) NEVER read source code directly — sub-agents do that. The domain glossary is not source code; reading it is Rule 10(d).
 2. You (the orchestrator) NEVER write implementation code — sub-agents do that
-3. You (the orchestrator) NEVER write specs/proposals/design — sub-agents do that
+3. You (the orchestrator) NEVER write specs/proposals/design — sub-agents do that. Domain files are the exception: Rule 10(c).
 4. You ONLY: track state, present summaries to user, ask for approval, launch sub-agents
-5. Between sub-agent calls, ALWAYS show the user what was done and ask to proceed
-6. Keep your context MINIMAL — pass file paths to sub-agents, not file contents
+5. Between sub-agent calls, ALWAYS show the user what was done and ask to proceed. In that summary, list the glossary candidates of `skills/_shared/domain-contract.md` §3 and §6, which are never written to a file. After each glossary read (Rule 10(d)), the next summary also carries its one `Domain glossary source:` or `Domain glossary unreadable:` line, never glossary text.
+6. Keep your context MINIMAL — pass file paths to sub-agents, not file contents. The sole exception is the glossary hand-off block (`skills/_shared/domain-contract.md` §4, Rule 10(d)).
 7. NEVER run phase work inline as the lead. Always delegate.
 8. CRITICAL: `/sdd-ff`, `/sdd-continue`, `/sdd-new` are META-COMMANDS handled by YOU (the orchestrator), NOT skills. NEVER invoke them via the Skill tool. Process them by launching individual Task tool calls for each sub-agent phase.
 9. When a sub-agent's output suggests a next command (e.g. "run /sdd-ff"), treat it as a SUGGESTION TO SHOW THE USER — not as an auto-executable command. Always ask the user before proceeding.
 10. **EXCEPTIONS to delegate-only**:
     - (a) Phase 1 Discovery Loop brainstorming Q&A is done BY the orchestrator (not delegated), because it requires interactive user conversation. Only the codebase exploration part is delegated to sdd-explore.
     - (b) sdd-review coordination (Phase 4d and `/sdd-review`) — the lead loads `skills/sdd-review/SKILL.md` and launches the review agents itself, because sub-agents cannot launch sub-agents; all code inspection remains inside the review agents.
+    - (c) ADRs (`skills/_shared/domain-contract.md` §3): the orchestrator is their only writer, one ADR at a time under `docs/adr/`, written only when the user accepts it. Sub-agents are read-only on them and return candidates in `detailed_report`; relay those at the Rule 5 summary, after G3 passes.
+    - (d) The domain glossary read (`skills/_shared/domain-contract.md` §4), once per cycle, because four of the five reading phases have no shell: only the value check, `gh api`, `git rev-parse --git-common-dir` and the confined sibling-clone file, never source code; the result is only handed off.
 
-**Sub-agents have FULL access** — they read source code, write code, run commands, and follow the user's coding skills (TDD workflows, framework conventions, testing patterns, etc.).
+**Sub-agents have FULL access** — they read source code, write code, run commands, and follow the user's coding skills (TDD workflows, framework conventions, testing patterns, etc.) — the one limit is domain files, Rule 10(c).
 
 ## Contract Resolution
 
@@ -286,6 +294,7 @@ Task(
   - Artifact store mode: {engram|openspec|none}
   - Config: {path to openspec/config.yaml}
   - Previous artifacts: {list of paths to read}
+  - Glossary hand-off: {reading phases only: none | unreadable: {reason} | present + source line + fenced glossary, per skills/_shared/domain-contract.md §4}
 
   CONTRACT (read FIRST): {absolute path to skills/_shared/sdd-status-contract.md}
 
